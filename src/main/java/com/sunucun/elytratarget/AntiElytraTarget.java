@@ -12,6 +12,8 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -28,14 +30,32 @@ public final class AntiElytraTarget extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        ensureConfigExists();
         loadSettings();
         Bukkit.getPluginManager().registerEvents(this, this);
+        getLogger().info("AntiElytraTarget aktif edildi!");
+    }
+
+    private void ensureConfigExists() {
+        File configFile = new File(getDataFolder(), "config.yml");
+        if (!configFile.exists()) {
+            getDataFolder().mkdirs();
+            FileConfiguration cfg = getConfig();
+            cfg.set("min-attack-interval-ms", 200L);
+            cfg.set("max-violations", 5);
+            cfg.set("punishment-command", "kick %player% ElytraTarget tespit edildi!");
+            cfg.set("messages.alert", "&8[&cAntiElytra&8] &f%player% &7supheli islem: &e%reason% &8(&c%vl%&8)");
+            try {
+                cfg.save(configFile);
+            } catch (IOException e) {
+                getLogger().warning("config.yml olusturulamadi: " + e.getMessage());
+            }
+        }
     }
 
     private void loadSettings() {
         FileConfiguration config = getConfig();
-        this.minAttackIntervalMs = config.getLong("min-attack-interval-ms", 90L);
+        this.minAttackIntervalMs = config.getLong("min-attack-interval-ms", 200L);
         this.maxViolations = config.getInt("max-violations", 5);
         this.punishmentCommand = config.getString("punishment-command", "kick %player% ElytraTarget tespit edildi!");
         this.alertMessage = config.getString(
@@ -44,7 +64,7 @@ public final class AntiElytraTarget extends JavaPlugin implements Listener {
         );
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = false)
     public void onElytraAttack(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player attacker)) {
             return;
@@ -106,4 +126,4 @@ public final class AntiElytraTarget extends JavaPlugin implements Listener {
         lastAttackTime.remove(uuid);
         violations.remove(uuid);
     }
-            }
+}
